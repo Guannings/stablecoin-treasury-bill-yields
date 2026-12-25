@@ -80,7 +80,7 @@ def read_fred(path):
     date_col = df.columns[0]
     df[date_col] = pd.to_datetime(df[date_col])
     df = df.rename(columns={date_col: "date"}).set_index("date")
-    df.iloc[:, 0] = pd.to_numeric(df.iloc[:, 0], errors="coerce")
+    df[df.columns[0]] = pd.to_numeric(df.iloc[:, 0], errors="coerce")   # replace the column: works whatever dtype it was read as
     return df
 
 tb = read_fred("tb3ms.csv")
