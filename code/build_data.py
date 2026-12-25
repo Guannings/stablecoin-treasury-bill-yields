@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """
-Build the merged monthly panel for the Econometrics At-Home report.
+Build the EARLIER version of the monthly panel, with the total stablecoin
+market cap. It is not the panel used in estimation: build_data2.py builds
+that one, from USDT + USDC only.
 Sample: Jan 2020 – Apr 2026.
-Output: Stablecoin_data_2020_2026.csv  (in the Econometrics workspace folder)
+Output: data/Stablecoin_data_total_cap_2020_2026.csv (or the path given as the
+first argument). It used to write to the same file name as build_data2.py, so
+running the two in the wrong order silently swapped the stablecoin series.
 
-Reads raw files already downloaded into the working directory:
+Reads the raw files in data/raw/:
   defillama.json   total stablecoin market cap (daily)
   tb3ms.csv        FRED 3-month T-bill rate (monthly)
   fedfunds.csv     FRED effective fed funds rate (monthly)
@@ -23,12 +27,19 @@ Output columns:
 """
 
 import json
-from datetime import datetime
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
 import pandas as pd
 
+REPO = Path(__file__).resolve().parent.parent
 START_DATE = "2020-01-01"
 END_DATE   = "2026-04-30"
-OUT_PATH   = "Stablecoin_data_2020_2026.csv"
+OUT_PATH   = (Path(sys.argv[1]).resolve() if len(sys.argv) > 1
+              else REPO / "data" / "Stablecoin_data_total_cap_2020_2026.csv")
+os.chdir(REPO / "data" / "raw")   # the raw dumps below are opened by bare file name
 
 
 # ---------------------------------------------------------------------------
@@ -41,7 +52,7 @@ with open("defillama.json") as f:
 
 rows = []
 for row in data:
-    d  = datetime.utcfromtimestamp(int(row["date"])).date()
+    d  = datetime.fromtimestamp(int(row["date"]), timezone.utc).date()
     v  = row.get("totalCirculatingUSD", {})
     if isinstance(v, dict):
         mcap = float(v.get("peggedUSD", 0))
