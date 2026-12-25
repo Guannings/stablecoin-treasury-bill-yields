@@ -4,21 +4,33 @@ Rebuild the merged monthly panel using ONLY USDT + USDC stablecoin market cap
 (the two fiat-reserve-backed issuers whose proceeds map mechanically into
 T-bill demand). Sample: Jan 2020 - Apr 2026.
 
-Reads raw files in the working directory:
+This is the script that builds the panel used in estimation.
+
+Reads the raw files in data/raw/:
   usdt.json, usdc.json   DefiLlama per-stablecoin history (id 1 and id 2)
   tb3ms.csv, fedfunds.csv, vixcls.csv   FRED
   mspd.json   Treasury MSPD Table 1
 
-Overwrites: Stablecoin_data_2020_2026.csv  (in the Econometrics workspace folder)
+Writes: data/Stablecoin_data_2020_2026.csv, or the path given as the first
+argument. Run it from anywhere:
+
+    python code/build_data2.py
 """
 
 import json
-from datetime import datetime
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
 import pandas as pd
 
+REPO = Path(__file__).resolve().parent.parent
 START_DATE = "2020-01-01"
 END_DATE   = "2026-04-30"
-OUT_PATH   = "Stablecoin_data_2020_2026.csv"
+OUT_PATH   = (Path(sys.argv[1]).resolve() if len(sys.argv) > 1
+              else REPO / "data" / "Stablecoin_data_2020_2026.csv")
+os.chdir(REPO / "data" / "raw")   # the raw dumps below are opened by bare file name
 
 
 def llama_series(path):
@@ -27,7 +39,7 @@ def llama_series(path):
         data = json.load(f)
     rows = []
     for row in data:
-        d = datetime.utcfromtimestamp(int(row["date"])).date()
+        d = datetime.fromtimestamp(int(row["date"]), timezone.utc).date()
         v = row.get("totalCirculatingUSD", {})
         mcap = float(v.get("peggedUSD", 0)) if isinstance(v, dict) else float(v or 0)
         rows.append((d, mcap))
@@ -55,7 +67,7 @@ def read_fred(path):
     dc = df.columns[0]
     df[dc] = pd.to_datetime(df[dc])
     df = df.rename(columns={dc: "date"}).set_index("date")
-    df.iloc[:, 0] = pd.to_numeric(df.iloc[:, 0], errors="coerce")
+    df[df.columns[0]] = pd.to_numeric(df.iloc[:, 0], errors="coerce")   # replace the column: works whatever dtype it was read as
     return df
 
 tb = read_fred("tb3ms.csv")

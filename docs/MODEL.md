@@ -4,6 +4,8 @@ This page derives the model behind the repository in full: the variable construc
 
 All rate variables are in **basis points (bp)**, stablecoin growth is in **percent (pp)**, and the sample is monthly, 2020M1–2026M4, with *T* = 76 raw months and *N* = 74 after two months are lost building the lagged growth term.
 
+> **Corrected December 2026.** An earlier version of this page reported a "preferred" regression with β₃ = −2.375. That regression had silently lost March 2020. The figures below use all 74 months; the repository README has the details.
+
 ---
 
 ## 1. Notation
@@ -32,7 +34,7 @@ SCAR_t = \mathbf{1}\!\left\{\, b_t \le Q_{0.25}(b) \,\right\} \qquad \text{(bill
 D_t^{UST} = \mathbf{1}\!\left\{\, t \ge \text{2022M6} \,\right\} \qquad \text{(post-Terra/UST structural break)}
 ```
 
-where *Q*₀.₂₅(*b*) is the in-sample lower quartile of the bill share, so SCARₜ = 1 in the 25% of months with the scarcest bills (17 of 74 months). The volatility control Vₜ is either the level VIXₜ (baseline) or its change ΔVIXₜ = VIXₜ − VIXₜ₋₁ (preferred specification).
+where *Q*₀.₂₅(*b*) is the in-sample lower quartile of the bill share, so SCARₜ = 1 in the 25% of months with the scarcest bills (17 of 74 months). The volatility control Vₜ is either the level VIXₜ (baseline) or its change ΔVIXₜ = VIXₜ − VIXₜ₋₁. ΔVIX is built on the full panel, before the first two months are dropped, so that March 2020 keeps its value. The SAS program first built it afterwards, which removed March 2020 from that regression.
 
 ---
 
@@ -94,19 +96,21 @@ and a derived joint prediction that the **total effect during scarcity months** 
 
 ### Translating the coefficient into basis points
 
-Using the preferred specification, β₁ = −0.076 and β₃ = −2.375, so during scarcity the slope is
+With volatility in changes and all 74 months, β₁ = −0.147 and β₃ = −0.466, so during scarcity the slope is
 
 ```math
-\hat\beta_1 + \hat\beta_3 = -0.076 - 2.375 \approx -2.45 \ \text{bp per pp of stablecoin growth.}
+\hat\beta_1 + \hat\beta_3 = -0.147 - 0.466 \approx -0.61 \ \text{bp per pp of stablecoin growth,}
 ```
 
-The sample standard deviation of ΔSCₜ₋₁ is σ ≈ 11.0 pp. A **two-standard-deviation inflow** is 2σ ≈ 22 pp, which maps to a conditional yield change of
+and the hypothesis that this slope is zero is not rejected (*F*(1,67) = 0.51, *p* = 0.480). Lagged stablecoin growth has a standard deviation of 11.0 pp over the full sample but only 3.4 pp within scarcity months, so a **two-standard-deviation inflow in a scarcity month** is about 6.8 pp, which maps to
 
 ```math
-22 \times (-2.45) \approx -54 \ \text{bp} \;\approx\; -50 \ \text{bp},
+6.8 \times (-0.61) \approx -4 \ \text{bp}.
 ```
 
-the "roughly 50 basis points per two-sigma inflow during scarcity months" quoted in the abstract. Because the estimate is imprecise, this is best read as an order of magnitude, not a point forecast.
+That is small, and it cannot be told apart from zero.
+
+> **Corrected December 2026.** This section used to quote "roughly 50 basis points per two-sigma inflow during scarcity months". That figure combined β₃ = −2.375, from a regression that had lost March 2020, with the full-sample standard deviation of 11 pp, about three times the variation actually seen in scarcity months.
 
 ---
 
@@ -136,7 +140,7 @@ with the long-run variance estimated by a Bartlett-kernel-weighted sum of autoco
 \hat{\mathbf{S}} = \sum_{t=1}^{N} \hat\varepsilon_t^{\,2}\,\mathbf{x}_t\mathbf{x}_t' \;+\; \sum_{\ell=1}^{L} w_\ell \sum_{t=\ell+1}^{N} \hat\varepsilon_t\,\hat\varepsilon_{t-\ell}\big(\mathbf{x}_t\mathbf{x}_{t-\ell}' + \mathbf{x}_{t-\ell}\mathbf{x}_t'\big), \qquad w_\ell = 1 - \frac{\ell}{L+1}.
 ```
 
-The Bartlett weights wℓ decline linearly with lag ℓ and guarantee a positive-semidefinite variance matrix. The bandwidth is *L* = 4 lags, implemented via `PROC AUTOREG ... / covest=neweywest`. HAC widens the standard errors where the classical estimator is too optimistic; it leaves β̂ unchanged and, importantly, **does not require normally distributed residuals**.
+The Bartlett weights wℓ decline linearly with lag ℓ and guarantee a positive-semidefinite variance matrix. The bandwidth is *L* = 2 lags, the default that `PROC AUTOREG ... / covest=neweywest` picks for a sample of this size; the conclusions are the same for 0 to 6 lags. HAC widens the standard errors where the classical estimator is too optimistic; it leaves β̂ unchanged and, importantly, **does not require normally distributed residuals**.
 
 ---
 
@@ -172,13 +176,13 @@ with *k* = 7 parameters. The baseline reaches *R*² = 0.770 (adj. *R*² = 0.749)
 
 ## 8. Residual diagnostics
 
-Classical exact *t* and *F* tests assume normal errors (Wooldridge MLR.6). `PROC UNIVARIATE` on the baseline residuals reports mean 0 by construction, standard deviation 11.21 bp, **skewness 0.39** and **kurtosis 3.52** — close to the normal benchmarks of 0 and 3. Formal tests (Shapiro–Wilk *W* = 0.892, *p* < 0.001) still reject normality, driven by a few large outliers in months of sharp policy movement. This does not threaten the headline inference because the reported standard errors are HAC, which are asymptotically valid without the normality assumption.
+Classical exact *t* and *F* tests assume normal errors (Wooldridge MLR.6). `PROC UNIVARIATE` on the baseline residuals reports mean 0 by construction, standard deviation 11.21 bp, **skewness 0.39** and **excess kurtosis 3.52**. SAS reports kurtosis in excess of the normal value, so the benchmark is 0, not 3: the residuals are fat-tailed. Formal tests (Shapiro–Wilk *W* = 0.892, *p* < 0.001) reject normality, driven by a few large outliers in months of sharp policy movement. The reported standard errors are HAC, which are asymptotically valid without the normality assumption, though 74 observations is a small sample to lean on asymptotics.
 
 ---
 
 ## 9. Identification: what the coefficient does and does not mean
 
-Stablecoin growth enters with a **one-month lag**. Since yields and stablecoin flows are jointly determined within a month, a contemporaneous specification would conflate the two directions of causation; lagging removes the most obvious simultaneity. It does **not**, however, deliver clean causal identification — that would require an instrument (as in the daily-frequency IV literature). The estimated β₁ and β₃ should therefore be read as **conditional correlations** consistent with, but not proof of, the front-end-demand mechanism. The contribution of this repository is to ask whether the published daily-IV pattern *survives* at monthly frequency with a transparent OLS toolkit — and the answer is sign-consistent but significance-fragile.
+Stablecoin growth enters with a **one-month lag**. Since yields and stablecoin flows are jointly determined within a month, a contemporaneous specification would conflate the two directions of causation; lagging removes the most obvious simultaneity. It does **not**, however, deliver clean causal identification — that would require an instrument (as in the daily-frequency IV literature). The estimated β₁ and β₃ should therefore be read as **conditional correlations** consistent with, but not proof of, the front-end-demand mechanism. The contribution of this repository is to ask whether the published daily-IV pattern *survives* at monthly frequency with a transparent OLS toolkit — and the answer is that the signs are as predicted but the estimates cannot be told apart from zero.
 
 ---
 

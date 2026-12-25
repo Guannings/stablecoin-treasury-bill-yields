@@ -1,0 +1,16 @@
+check,value,note
+"baseline: F, beta1 = beta3 = 0",0.07413925079832034,"F(2,67), p = 0.929"
+"baseline: F, beta1 + beta3 = 0",0.06480270786583324,"F(1,67), p = 0.800"
+"corrected: F, beta1 = beta3 = 0",0.6956406438172985,"F(2,67), p = 0.502"
+"corrected: F, beta1 + beta3 = 0",0.505101169139364,"F(1,67), p = 0.480"
+"March 2020: change in the 3-month yield, bp",-123.0,
+March 2020: share of the dependent variable's total sum of squares,0.39735645797233915,
+March 2020: scarcity dummy,1.0,
+scarcity months in the sample,17.0,"2020-03, 2021-12, 2022-03, 2022-04, 2022-05, 2022-06, 2022-07, 2022-08, 2022-09, 2022-10, 2022-11, 2022-12, 2023-01, 2023-02, 2023-03, 2023-04, 2023-05"
+"lagged stablecoin growth: sd, all months, pp",11.015733211202756,
+"lagged stablecoin growth: sd, scarcity months, pp",3.380086027456343,range -4.7 to 8.9
+"with next month's fed-funds change added, March 2020 kept: beta3",1.1108577208156625,"t = 1.82, p = 0.074, N = 73"
+"with next month's fed-funds change added, March 2020 dropped: beta3",-0.16444095338650674,"t = -0.20, p = 0.843, N = 72"
+"baseline residuals: standard deviation, bp",11.20812530783282,
+baseline residuals: skewness,0.390847071393641,
+baseline residuals: excess kurtosis,3.5242943867688163,a normal distribution has 0

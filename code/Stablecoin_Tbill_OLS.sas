@@ -27,6 +27,18 @@
  *                 FRED (TB3MS, FEDFUNDS, VIXCLS)
  *                 U.S. Treasury Fiscal Data API, MSPD Table 1
  *                 (Marketable debt by category -> bill_share)
+ *
+ * Corrected December 2026 (not re-run in SAS since; see README, "Corrections"):
+ *   - the change in VIX (DVIX) is now built in work.pre, on the full panel.
+ *     It used to be built with lag() after the first two months had been
+ *     dropped, so March 2020 had no lagged VIX and silently fell out of the
+ *     DVIX regression (N = 73 instead of 74). The committed listing
+ *     results/stablecoin_results-new.pdf shows that earlier run.
+ *   - nlag=4 removed from PROC AUTOREG. There it is the order of an
+ *     autoregressive error model, not the Newey-West lag. The listing came
+ *     from Stablecoin_Tbill_OLS_min.sas, which never had it. covest=neweywest
+ *     alone uses the default bandwidth, equivalent to 2 lags for this sample.
+ *   - file paths use a forward slash, which works on Windows and Linux SAS.
  *****************************************************************************/
 
 
@@ -45,7 +57,7 @@
  *============================================================================*/
 
 proc import out=work.panel
-    datafile="&LIBPATH.\Stablecoin_data_2020_2026.csv"
+    datafile="&LIBPATH./Stablecoin_data_2020_2026.csv"
     dbms=csv replace;
     getnames=yes;
 run;
@@ -65,6 +77,7 @@ proc sort data=work.panel; by date; run;
  *  SCAR_t       = bill-scarcity dummy: 1 if bill_share is in bottom quartile
  *  DSC_x_SCAR_t = LagDSC_t * SCAR_t
  *  POST_UST_t   = 1 for months >= June 2022 (Terra/UST collapse)
+ *  DVIX_t       = monthly change in VIX, built before the sample filter
  *============================================================================*/
 
 data work.pre;
@@ -83,6 +96,10 @@ data work.pre;
     DFF        = 100 * (FEDFUNDS - LagFF);                       /* bp */
 
     POST_UST   = (date >= '01JUN2022'd);
+
+    /* built here, before any month is dropped, so March 2020 keeps its DVIX */
+    LagVIX     = lag(VIXCLS);
+    DVIX       = VIXCLS - LagVIX;
 run;
 
 /* SCAR = bottom-quartile dummy for bill_share */
@@ -106,7 +123,7 @@ run;
  * Open one RTF here that captures every table through section 8.
  *============================================================================*/
 
-ods rtf file="&LIBPATH.\stablecoin_results.rtf" startpage=yes;
+ods rtf file="&LIBPATH./stablecoin_results.rtf" startpage=yes;
 
 title "Table 1A. Descriptive statistics, continuous variables";
 proc means data=work.analysis n mean stddev min p25 median p75 max maxdec=3;
@@ -147,10 +164,10 @@ run; quit;
  * 5. HAC (NEWEY-WEST) ROBUST STANDARD ERRORS
  *============================================================================*/
 
-title "Table 3. Newey-West HAC standard errors, 4 lags";
+title "Table 3. OLS with Newey-West HAC standard errors";
 proc autoreg data=work.analysis plots=none;
     model DY3M = LagDSC SCAR DSC_x_SCAR DFF VIXCLS POST_UST
-                 / nlag=4 covest=neweywest dw=4 dwprob;
+                 / covest=neweywest dw=4 dwprob;
 run;
 title;
 
@@ -160,14 +177,12 @@ title;
  *============================================================================*/
 
 data work.rob;
-    set work.analysis;
-    LagVIX = lag(VIXCLS);
-    DVIX   = VIXCLS - LagVIX;
+    set work.analysis;   /* DVIX comes from work.pre */
 run;
 
 title "Table 4. Robustness check 1: DVIX instead of VIX in levels";
 proc autoreg data=work.rob plots=none;
-    model DY3M = LagDSC SCAR DSC_x_SCAR DFF DVIX POST_UST / nlag=4 covest=neweywest;
+    model DY3M = LagDSC SCAR DSC_x_SCAR DFF DVIX POST_UST / covest=neweywest;
 run;
 title;
 
@@ -183,7 +198,7 @@ run;
 
 title "Table 5. Robustness check 2: continuous bill_share interaction";
 proc autoreg data=work.rob2 plots=none;
-    model DY3M = LagDSC bill_share DSC_x_bs DFF VIXCLS POST_UST / nlag=4 covest=neweywest;
+    model DY3M = LagDSC bill_share DSC_x_bs DFF VIXCLS POST_UST / covest=neweywest;
 run;
 title;
 

@@ -23,3 +23,6 @@ refs/
 
 # Claude local settings
 .claude/
+
+# The earlier total-market-cap panel, if rebuilt with code/build_data.py
+data/Stablecoin_data_total_cap_2020_2026.csv
